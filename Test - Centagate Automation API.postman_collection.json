@@ -1,0 +1,690 @@
+{
+  "info": {
+    "_postman_id": "14c4b35d-3831-43ee-9116-51ace50a024f",
+    "name": "Test - Centagate Automation API",
+    "description": "Collection to test Automation API with valid and invalid scenarios:\n\n2025\n\n1. authbasic\n    \n2. v2/registerUser (Pending Activation)\n    \n3. v3/registerUser (Activate)\n    \n4. addUser v2\n    \n\n2026\n\n1. PUT Register user password\n    \n2. PUT Update user password",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "42711709"
+  },
+  "item": [
+    {
+      "name": "Register user password",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// ===== GET CSV VALUES =====\r",
+              "var username = pm.iterationData.get(\"username\");\r",
+              "var newPassword = pm.iterationData.get(\"newPassword\");\r",
+              "\r",
+              "// ===== ENCRYPT =====\r",
+              "const secretKey = \"WRpkF8492Q0Y\";\r",
+              "const aesKey = CryptoJS.SHA256(secretKey);\r",
+              "\r",
+              "const encrypted = CryptoJS.AES.encrypt(newPassword, aesKey, {\r",
+              "    mode: CryptoJS.mode.ECB,\r",
+              "    padding: CryptoJS.pad.Pkcs7\r",
+              "});\r",
+              "\r",
+              "let encryptedBase64 = encrypted.toString();\r",
+              "\r",
+              "// ✅ IMPORTANT → use pm.variables.set\r",
+              "pm.variables.set(\"username\", username);\r",
+              "pm.variables.set(\"newPassword\", encryptedBase64);\r",
+              "\r",
+              "// ===== DEBUG =====\r",
+              "console.log(\"Plain:\", newPassword);\r",
+              "console.log(\"Encrypted:\", encryptedBase64);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Parse response safely\r",
+              "let response;\r",
+              "try {\r",
+              "    response = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.test(\"Response is valid JSON\", function () {\r",
+              "        throw new Error(\"Response is not JSON\");\r",
+              "    });\r",
+              "}\r",
+              "\r",
+              "// Debug log\r",
+              "console.log(\"Response JSON:\", response);\r",
+              "\r",
+              "// ===== GET MESSAGE =====\r",
+              "let message = response.message || \"No message\";\r",
+              "\r",
+              "// ===== ACTUAL API CODE =====\r",
+              "let actualCode = parseInt(response.code || 0);\r",
+              "\r",
+              "// ===== EXPECTED FROM CSV =====\r",
+              "let expectedCode = parseInt(pm.iterationData.get(\"expectedApiCode\") || 0);\r",
+              "\r",
+              "// ===== ASSERTION (CODE) =====\r",
+              "pm.test(`API Code matches expected (Expected: ${expectedCode}, Actual: ${actualCode})`, function () {\r",
+              "    pm.expect(actualCode).to.eql(expectedCode);\r",
+              "});\r",
+              "\r",
+              "// ===== SHOW MESSAGE IN RUNNER =====\r",
+              "pm.test(`API Message: ${message}`, function () {\r",
+              "    pm.expect(message).to.not.eql(\"\");\r",
+              "});\r",
+              "\r",
+              "// ===== EXTRA LOGGING =====\r",
+              "if (actualCode === expectedCode) {\r",
+              "    console.log(`✅ PASS - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "} else {\r",
+              "    console.log(`❌ FAIL - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "}\r",
+              "\r",
+              "console.log(\"Message:\", message);\r",
+              "\r",
+              "// ===== SAVE RESULT =====\r",
+              "pm.environment.set(\"testResult\", actualCode === expectedCode ? \"PASS\" : \"FAIL\");"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"username\" : \"{{username}}\",\r\n    \"newPassword\" : \"{{newPassword}}\",\r\n    \"integrationKey\" : \"{{integrationKey}}\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseURL}}/CentagateWSSpring/api/webresources/password/v3/registerNewPassword",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "CentagateWSSpring",
+            "api",
+            "webresources",
+            "password",
+            "v3",
+            "registerNewPassword"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update user password",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// ===== GET FROM CSV =====\r",
+              "var username = pm.iterationData.get(\"username\");\r",
+              "var password = pm.iterationData.get(\"password\");        // plain text\r",
+              "var newPassword = pm.iterationData.get(\"newPassword\");  // plain text\r",
+              "\r",
+              "// ===== GET FROM ENV =====\r",
+              "var integrationKey = pm.environment.get(\"integrationKey\");\r",
+              "\r",
+              "// ===== SECRET KEY =====\r",
+              "const secretKey = \"WRpkF8492Q0Y\";\r",
+              "\r",
+              "// ===== SHA256 HASH =====\r",
+              "const aesKey = CryptoJS.SHA256(secretKey);\r",
+              "\r",
+              "// ===== ENCRYPT PASSWORD =====\r",
+              "const encrypted = CryptoJS.AES.encrypt(password, aesKey, {\r",
+              "    mode: CryptoJS.mode.ECB,\r",
+              "    padding: CryptoJS.pad.Pkcs7\r",
+              "});\r",
+              "\r",
+              "// ===== ENCRYPT NEW PASSWORD =====\r",
+              "const encryptedNew = CryptoJS.AES.encrypt(newPassword, aesKey, {\r",
+              "    mode: CryptoJS.mode.ECB,\r",
+              "    padding: CryptoJS.pad.Pkcs7\r",
+              "});\r",
+              "\r",
+              "// Convert to Base64\r",
+              "let encryptedBase64 = encrypted.toString();\r",
+              "let encryptedBase64New = encryptedNew.toString();\r",
+              "\r",
+              "// ===== SET VARIABLES (IMPORTANT) =====\r",
+              "pm.variables.set(\"username\", username);\r",
+              "pm.variables.set(\"password\", encryptedBase64);\r",
+              "pm.variables.set(\"newPassword\", encryptedBase64New);\r",
+              "pm.variables.set(\"integrationKey\", integrationKey);\r",
+              "\r",
+              "// ===== DEBUG =====\r",
+              "console.log(\"Username:\", username);\r",
+              "console.log(\"Encrypted Password:\", encryptedBase64);\r",
+              "console.log(\"Encrypted NewPassword:\", encryptedBase64New);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Parse response safely\r",
+              "let response;\r",
+              "try {\r",
+              "    response = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.test(\"Response is valid JSON\", function () {\r",
+              "        throw new Error(\"Response is not JSON\");\r",
+              "    });\r",
+              "}\r",
+              "\r",
+              "// Debug log\r",
+              "console.log(\"Response JSON:\", response);\r",
+              "\r",
+              "// ===== GET MESSAGE =====\r",
+              "let message = response.message || \"No message\";\r",
+              "\r",
+              "// ===== ACTUAL API CODE =====\r",
+              "let actualCode = parseInt(response.code || 0);\r",
+              "\r",
+              "// ===== EXPECTED FROM CSV =====\r",
+              "let expectedCode = parseInt(pm.iterationData.get(\"expectedApiCode\") || 0);\r",
+              "\r",
+              "// ===== ASSERTION (CODE) =====\r",
+              "pm.test(`API Code matches expected (Expected: ${expectedCode}, Actual: ${actualCode})`, function () {\r",
+              "    pm.expect(actualCode).to.eql(expectedCode);\r",
+              "});\r",
+              "\r",
+              "// ===== SHOW MESSAGE IN RUNNER =====\r",
+              "pm.test(`API Message: ${message}`, function () {\r",
+              "    pm.expect(message).to.not.eql(\"\");\r",
+              "});\r",
+              "\r",
+              "// ===== EXTRA LOGGING =====\r",
+              "if (actualCode === expectedCode) {\r",
+              "    console.log(`✅ PASS - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "} else {\r",
+              "    console.log(`❌ FAIL - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "}\r",
+              "\r",
+              "console.log(\"Message:\", message);\r",
+              "\r",
+              "// ===== SAVE RESULT =====\r",
+              "pm.environment.set(\"testResult\", actualCode === expectedCode ? \"PASS\" : \"FAIL\");"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"username\" : \"{{username}}\", //user's username\r\n    \"password\" : \"{{password}}\", //value must be encrypted with AES using SHA256 with secretKey and convert to Based64 format\r\n    \"newPassword\" : \"{{newPassword}}\", //value must be encrypted with AES using SHA256 with secretKey and convert to Based64 format\r\n    \"integrationKey\" : \"{{integrationKey}}\" //can be found in the App Details, please refer documentation.\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseURL}}/CentagateWSSpring/api/webresources/password/updatesimple/",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "CentagateWSSpring",
+            "api",
+            "webresources",
+            "password",
+            "updatesimple",
+            ""
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Add User V2",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// ===== Get data from CSV / iteration file =====\r",
+              "const username     = pm.iterationData.get(\"username\");\r",
+              "const firstName    = pm.iterationData.get(\"firstName\");\r",
+              "const lastName     = pm.iterationData.get(\"lastName\");\r",
+              "const defaultGroup = pm.iterationData.get(\"defaultGroup\");\r",
+              "const userEmail    = pm.iterationData.get(\"userEmail\");\r",
+              "const uniqueId     = pm.iterationData.get(\"uniqueId\");\r",
+              "const phoneNumber  = pm.iterationData.get(\"phoneNumber\");\r",
+              "\r",
+              "// ===== Get secrets/config from Environment =====\r",
+              "const integrationKey = pm.environment.get(\"integrationKey\");\r",
+              "const secretKey      = pm.environment.get(\"secretKey\");\r",
+              "\r",
+              "// ===== Generate unixTimestamp =====\r",
+              "const unixTimestamp = Math.round(Date.now() / 1000);\r",
+              "\r",
+              "// ===== Build message for HMAC =====\r",
+              "const message = firstName + lastName + userEmail + defaultGroup + uniqueId + phoneNumber + username + unixTimestamp + integrationKey;\r",
+              "\r",
+              "// ===== Generate HMAC SHA256 =====\r",
+              "const hmac = CryptoJS.HmacSHA256(message, secretKey).toString(CryptoJS.enc.Hex);\r",
+              "\r",
+              "// ===== Set environment variables used in request body =====\r",
+              "pm.environment.set(\"username\", username);\r",
+              "pm.environment.set(\"firstName\", firstName);\r",
+              "pm.environment.set(\"lastName\", lastName);\r",
+              "pm.environment.set(\"userEmail\", userEmail);\r",
+              "pm.environment.set(\"defaultGroup\", defaultGroup);\r",
+              "pm.environment.set(\"uniqueId\", uniqueId);\r",
+              "pm.environment.set(\"phoneNumber\", phoneNumber);\r",
+              "pm.environment.set(\"integrationKey\", integrationKey);\r",
+              "pm.environment.set(\"unixTimestamp\", unixTimestamp);\r",
+              "pm.environment.set(\"hmac\", hmac);\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let res = pm.response.json();\r",
+              "\r",
+              "let actualCode = String(res.code);\r",
+              "let expectedCode = String(pm.iterationData.get(\"expectedApiCode\"));\r",
+              "let msg = res.message || \"(no message)\";\r",
+              "\r",
+              "// Console output\r",
+              "console.log(\"API code:\", actualCode);\r",
+              "console.log(\"API message:\", msg);\r",
+              "\r",
+              "// Show message directly in Runner test name\r",
+              "pm.test(`API Code=${actualCode} | Message: ${msg}`, function () {\r",
+              "    pm.expect(actualCode).to.eql(expectedCode);\r",
+              "});\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"firstName\": \"{{firstName}}\",\r\n  \"lastName\": \"{{lastName}}\",\r\n  \"userEmail\": \"{{userEmail}}\",\r\n  \"defaultGroup\": \"{{defaultGroup}}\",\r\n  \"verifyOnly\": false,\r\n  \"username\": \"{{username}}\",\r\n  \"uniqueId\": \"{{uniqueId}}\",\r\n  \"integrationKey\": \"{{integrationKey}}\",\r\n  \"unixTimestamp\": {{unixTimestamp}},\r\n  \"hmac\": \"{{hmac}}\",\r\n  \"phoneNumber\": \"{{phoneNumber}}\"\r\n}\r\n",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseURL}}/api/webresources/user/v2/registerUser",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "api",
+            "webresources",
+            "user",
+            "v2",
+            "registerUser"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "auth/authBasic",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Get username and password from CSV file",
+              "var username = pm.iterationData.get('username');",
+              "var password = pm.iterationData.get('password');",
+              "",
+              "// Keep integration and secret keys as before",
+              "var intKey = 'abd2d78818b4071541ce3f4423a6742facee54b7cb85c3dfa6c5693ea0af9b70';",
+              "var secretKey = 'WRpkF8492Q0Y';",
+              "",
+              "// Current timestamp",
+              "var currentDate = Math.round(new Date().getTime()/1000);",
+              "",
+              "// Calculate HMAC SHA256",
+              "var message = username + password + intKey + currentDate;",
+              "var hash = CryptoJS.HmacSHA256(message, secretKey);",
+              "var hashInHex = CryptoJS.enc.Hex.stringify(hash);",
+              "",
+              "// Set environment variables for use in request body",
+              "pm.environment.set(\"adminUser\", username);",
+              "pm.environment.set(\"admin_pass\", password);",
+              "pm.environment.set(\"iKey\", intKey);",
+              "pm.environment.set(\"curDate\", currentDate);",
+              "pm.environment.set(\"hashHex\", hashInHex);",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Parse the JSON response",
+              "var response = pm.response.json();",
+              "",
+              "// Debugging - see the response",
+              "console.log(\"Response JSON:\", response);",
+              "",
+              "// Get actual API code from the response (note: it's a string)",
+              "var actualCode = parseInt(response.code);",
+              "",
+              "// Get expected API code from CSV/iteration data",
+              "var expectedCode = parseInt(pm.iterationData.get(\"expectedApiCode\"));",
+              "",
+              "// Determine pass/fail",
+              "if (actualCode === expectedCode) {",
+              "    console.log(`PASS ✅ - Expected: ${expectedCode}, Actual: ${actualCode}`);",
+              "} else {",
+              "    console.log(`FAIL ❌ - Expected: ${expectedCode}, Actual: ${actualCode}`);",
+              "}",
+              "",
+              "// Save result as environment variable if needed",
+              "pm.environment.set(\"testResult\", actualCode === expectedCode ? \"PASS\" : \"FAIL\");",
+              "",
+              "// Add Postman test assertion",
+              "pm.test(\"API Code matches expected\", function() {",
+              "    pm.expect(actualCode).to.eql(expectedCode);",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"username\": \"{{adminUser}}\",\r\n    \"password\": \"{{admin_pass}}\",\r\n    \"integrationKey\": \"{{iKey}}\",\r\n    \"unixTimestamp\": \"{{curDate}}\",\r\n    \"hmac\": \"{{hashHex}}\"\r\n}"
+        },
+        "url": {
+          "raw": "{{baseURL}}/v2/CentagateWS/webresources/auth/authBasic",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "v2",
+            "CentagateWS",
+            "webresources",
+            "auth",
+            "authBasic"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "user/v2/registerUser",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "var username = pm.iterationData.get(\"username\");\r",
+              "var firstName = pm.iterationData.get(\"firstName\");\r",
+              "var lastName = pm.iterationData.get(\"lastName\");\r",
+              "var defaultGroup = pm.iterationData.get(\"defaultGroup\");\r",
+              "var userEmail = pm.iterationData.get(\"userEmail\");\r",
+              "var uniqueId = pm.iterationData.get(\"uniqueId\");\r",
+              "var phoneNumber = pm.iterationData.get(\"phoneNumber\");\r",
+              "var verifyOnly = \"false\";\r",
+              "var integrationKey = \"abd2d78818b4071541ce3f4423a6742facee54b7cb85c3dfa6c5693ea0af9b70\";\r",
+              "var secretKey = \"WRpkF8492Q0Y\";\r",
+              "var unixTimestamp = Math.round(new Date().getTime()/1000);\r",
+              "\r",
+              "//calculate HMAC SHA256 of request parameter using secretKey\r",
+              "var message = firstName + lastName + userEmail + defaultGroup + uniqueId + phoneNumber + username + unixTimestamp + integrationKey;\r",
+              "var hash = CryptoJS.HmacSHA256(message, secretKey);\r",
+              "var hmac = CryptoJS.enc.Hex.stringify(hash);\r",
+              " \r",
+              "pm.environment.set(\"firstName\", firstName);\r",
+              "pm.environment.set(\"lastName\", lastName);\r",
+              "pm.environment.set(\"userEmail\", userEmail);\r",
+              "pm.environment.set(\"defaultGroup\", defaultGroup);\r",
+              "pm.environment.set(\"uniqueId\", uniqueId);\r",
+              "pm.environment.set(\"phoneNumber\", phoneNumber);\r",
+              "pm.environment.set(\"username\", username);\r",
+              "pm.environment.set(\"unixTimestamp\", unixTimestamp);\r",
+              "pm.environment.set(\"integrationKey\", integrationKey);\r",
+              "pm.environment.set(\"hmac\", hmac);"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Parse the JSON response\r",
+              "var response = pm.response.json();\r",
+              "\r",
+              "// Debugging - see the response\r",
+              "console.log(\"Response JSON:\", response);\r",
+              "\r",
+              "// Get actual API code from the response (note: it's a string)\r",
+              "var actualCode = parseInt(response.code);\r",
+              "\r",
+              "// Get expected API code from CSV/iteration data\r",
+              "var expectedCode = parseInt(pm.iterationData.get(\"expectedApiCode\"));\r",
+              "\r",
+              "// Determine pass/fail\r",
+              "if (actualCode === expectedCode) {\r",
+              "    console.log(`PASS ✅ - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "} else {\r",
+              "    console.log(`FAIL ❌ - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "}\r",
+              "\r",
+              "// Save result as environment variable if needed\r",
+              "pm.environment.set(\"testResult\", actualCode === expectedCode ? \"PASS\" : \"FAIL\");\r",
+              "\r",
+              "// Add Postman test assertion\r",
+              "pm.test(\"API Code matches expected\", function() {\r",
+              "    pm.expect(actualCode).to.eql(expectedCode);\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"firstName\": \"{{firstName}}\",\r\n    \"lastName\": \"{{lastName}}\",\r\n    \"userEmail\": \"{{userEmail}}\",\r\n    \"defaultGroup\": \"{{defaultGroup}}\",\r\n    \"verifyOnly\": \"{{verifyOnly}}\",\r\n    \"username\": \"{{username}}\",\r\n    \"uniqueId\": \"{{uniqueId}}\",\r\n    \"integrationKey\": \"{{integrationKey}}\",\r\n    \"unixTimestamp\": \"{{unixTimestamp}}\",\r\n    \"hmac\": \"{{hmac}}\",\r\n    \"phoneNumber\": \"{{phoneNumber}}\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseURL}}/api/webresources/user/v2/registerUser",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "api",
+            "webresources",
+            "user",
+            "v2",
+            "registerUser"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "user/v3/registerUser",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "var firstName  = pm.iterationData.get(\"firstName\");\r",
+              "var lastName   = pm.iterationData.get(\"lastName\");\r",
+              "var userEmail  = pm.iterationData.get(\"userEmail\");\r",
+              "var phoneNumber= pm.iterationData.get(\"phoneNumber\");\r",
+              "var username   = pm.iterationData.get(\"username\");\r",
+              "var bindMobile = \"true\";\r",
+              "\r",
+              "var integrationKey = \"abd2d78818b4071541ce3f4423a6742facee54b7cb85c3dfa6c5693ea0af9b70\";\r",
+              "var secretKey = \"WRpkF8492Q0Y\";\r",
+              "var unixTimestamp = Math.round(new Date().getTime() / 1000);\r",
+              "\r",
+              "// Construct message\r",
+              "var message = firstName + lastName + userEmail + phoneNumber + username + unixTimestamp + integrationKey;\r",
+              "\r",
+              "// Generate signature\r",
+              "var hash = CryptoJS.HmacSHA256(message, secretKey);\r",
+              "var hmac = CryptoJS.enc.Hex.stringify(hash);\r",
+              "\r",
+              "// Set environment vars\r",
+              "pm.environment.set(\"firstName\", firstName);\r",
+              "pm.environment.set(\"lastName\", lastName);\r",
+              "pm.environment.set(\"userEmail\", userEmail);\r",
+              "pm.environment.set(\"phoneNumber\", phoneNumber);\r",
+              "pm.environment.set(\"bindMobile\", bindMobile);\r",
+              "pm.environment.set(\"username\", username);\r",
+              "pm.environment.set(\"integrationKey\", integrationKey);\r",
+              "pm.environment.set(\"unixTimestamp\", unixTimestamp);\r",
+              "pm.environment.set(\"hmac\", hmac);\r",
+              "\r",
+              "// Log to console\r",
+              "console.log(\"✅ Message:\", message);\r",
+              "console.log(\"✅ HMAC:\", hmac);\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Parse the JSON response\r",
+              "var response = pm.response.json();\r",
+              "\r",
+              "// Debugging - see the response\r",
+              "console.log(\"Response JSON:\", response);\r",
+              "\r",
+              "// Get actual API code from the response (note: it's a string)\r",
+              "var actualCode = parseInt(response.code);\r",
+              "\r",
+              "// Get expected API code from CSV/iteration data\r",
+              "var expectedCode = parseInt(pm.iterationData.get(\"expectedApiCode\"));\r",
+              "\r",
+              "// Determine pass/fail\r",
+              "if (actualCode === expectedCode) {\r",
+              "    console.log(`PASS ✅ - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "} else {\r",
+              "    console.log(`FAIL ❌ - Expected: ${expectedCode}, Actual: ${actualCode}`);\r",
+              "}\r",
+              "\r",
+              "// Save result as environment variable if needed\r",
+              "pm.environment.set(\"testResult\", actualCode === expectedCode ? \"PASS\" : \"FAIL\");\r",
+              "\r",
+              "// Add Postman test assertion\r",
+              "pm.test(\"API Code matches expected\", function() {\r",
+              "    pm.expect(actualCode).to.eql(expectedCode);\r",
+              "});"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"firstName\": \"{{firstName}}\",\r\n    \"lastName\": \"{{lastName}}\",\r\n    \"userEmail\": \"{{userEmail}}\",\r\n    \"phoneNumber\": \"{{phoneNumber}}\",\r\n    \"bindMobile\": \"{{bindMobile}}\",\r\n    \"username\": \"{{username}}\",\r\n    \"integrationKey\": \"{{integrationKey}}\",\r\n    \"unixTimestamp\": \"{{unixTimestamp}}\",\r\n    \"hmac\": \"{{hmac}}\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseURL}}/CentagateWSSpring/api/webresources/user/v3/registerUser",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "CentagateWSSpring",
+            "api",
+            "webresources",
+            "user",
+            "v3",
+            "registerUser"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
